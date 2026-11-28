@@ -1,0 +1,72 @@
+package com.example.workspacev3;
+import android.content.Context;
+import java.time.*;
+public final class RulesTest {
+    private static int count;
+    private static void check(boolean b,String message){if(!b)throw new AssertionError(message);count++;}
+    private static LocalTime time(int h,int m){return LocalTime.of(h,m);}
+    public static void main(String[] args){
+        Context context=new Context();BookingStore s=new BookingStore(context);LocalDate d=LocalDate.now().plusDays(5);
+        String employee=BookingStore.DEMO_EMPLOYEE,manager=BookingStore.DEMO_MANAGER,other="other@example.com";
+        LocalTime a=time(9,0),b=time(10,0),c=time(11,0),e=time(11,30);
+        check(BookingRules.validTimes(time(8,0),time(18,0)),"Office hours boundaries");
+        check(!BookingRules.validTimes(time(7,30),a),"Too early");
+        check(!BookingRules.validTimes(a,time(18,30)),"Too late");
+        check(!BookingRules.validTimes(a,time(9,15)),"30 minute grid");
+        check(!BookingRules.validTimes(a,a),"Zero length");
+        check(!BookingRules.isSpecial("Meeting Room 1",a,c),"2h standard");
+        check(BookingRules.isSpecial("Meeting Room 1",a,e),"Long booking special");
+        check(BookingRules.isSpecial("Seminar Room 2",a,b),"Seminar special");
+        BookingStore.Booking first=s.submit("Meeting Room 1",employee,"Employee",d,a,b,false,"Employee");
+        check(first!=null&&first.status.equals("CONFIRMED"),"Instant confirmation");
+        check(!s.ownerFree(employee,d,a,b),"Owner conflict");
+        check(s.submit("Meeting Room 2",employee,"Employee",d,a,b,false,"Employee")==null,"Reject cross-room overlap");
+        check(s.submit("Meeting Room 1",other,"Other",d,a,b,false,"Employee")==null,"Reject room overlap");
+        check(s.submit("Meeting Room 2",other,"Other",d,a,b,false,"Employee")!=null,"Distinct owners, distinct rooms");
+        check(s.submit("Meeting Room 3",employee,"Employee",d,a,b,true,"Manager")==null,"Proxy owner overlap");
+        check(s.submit("Meeting Room 3",manager,"Manager",d,a,b,true,"Manager")!=null,"Manager independent booking");
+        BookingStore.Booking special=s.submit("Seminar Room 1",employee,"Employee",d,b,c,false,"Employee");
+        check(special!=null&&special.status.equals("PENDING"),"Adjacent allowed and seminar held");
+        check(!s.ownerFree(employee,d,b,c),"Hold blocks same owner");
+        check(s.submit("Meeting Room 4",employee,"Employee",d,b,c,false,"Employee")==null,"Pending hold blocks another room");
+        check(s.submit("Seminar Room 1",manager,"Manager",d,b,c,true,"Manager")==null,"Manager cannot override hold");
+        check(s.requestCancellation(first.id,employee),"Cancellation request");
+        BookingStore.Request cancel=s.pendingRequestFor(first.id,"CANCELLATION");
+        check(cancel!=null&&!s.ownerFree(employee,d,a,b)&&!s.isFree(first.room,d,a,b),"Cancellation pending retains owner/room occupancy");
+        check(s.withdraw(cancel.id,employee),"Withdraw cancellation");
+        check(first.status.equals("CONFIRMED")&&!s.ownerFree(employee,d,a,b),"Withdrawal preserves booking");
+        check(!s.decide(cancel.id,true),"Withdrawn cannot approve");
+        check(s.requestCancellation(first.id,employee),"Request again after withdrawal");
+        check(s.decide(s.pendingRequestFor(first.id,"CANCELLATION").id,true),"Approve cancellation");
+        check(s.ownerFree(employee,d,a,b)&&s.isFree(first.room,d,a,b),"Cancellation releases room and owner time");
+        check(s.decide(s.pendingRequestFor(special.id,"SPECIAL").id,false),"Reject special request");
+        check(s.ownerFree(employee,d,b,c)&&s.isFree(special.room,d,b,c),"Rejected request releases hold");
+        BookingStore.Booking proxy=s.submit("Seminar Room 2",employee,"Employee",d,b,c,true,"Manager");
+        check(proxy!=null&&proxy.status.equals("CONFIRMED"),"Manager proxy instantly confirmed");
+        BookingStore restored=new BookingStore(context);
+        check(!restored.ownerFree(employee,d,b,c),"Reloaded simulated data preserves conflict");
+        check(restored.booking(first.id).status.equals("CANCELLED"),"Reloaded cancelled status");
+        LocalDate editDay=d.plusDays(1);
+        BookingStore.Booking editing=s.submit("Seminar Room 1",employee,"Employee",editDay,a,b,false,"Employee");
+        check(editing!=null&&editing.status.equals("PENDING"),"Editable pending fixture");
+        check(s.submit("Meeting Room 1",other,"Other",editDay,a,b,true,"Manager")!=null,"Room conflict fixture");
+        check(!s.managerEdit(editing.id,"Meeting Room 1",editDay,a,b,"conflict"),"Room conflict prevents edit");
+        check(editing.room.equals("Seminar Room 1")&&editing.status.equals("PENDING")&&editing.changeHistory.isEmpty(),"Failure preserves original hold and history");
+        check(s.managerEdit(editing.id,"Meeting Room 4",editDay,a,b,"Room changed"),"Manager can edit pending");
+        check(editing.status.equals("CONFIRMED")&&s.pendingRequestFor(editing.id,"SPECIAL")==null,"Edit confirms and closes request");
+        check(s.isFree("Seminar Room 1",editDay,a,b)&&!s.isFree("Meeting Room 4",editDay,a,b),"Old hold released, new room reserved");
+        check(editing.ownerEmail.equals(employee)&&editing.changeHistory.contains("Seminar Room 1")&&editing.changeHistory.contains("Room changed"),"Owner retained and history recorded");
+        check(s.requestCancellation(editing.id,employee),"Cancellation pending fixture");
+        check(!s.managerEdit(editing.id,"Meeting Room 5",editDay,b,c,"blocked"),"Cannot edit during cancellation pending");
+        check(s.withdraw(s.pendingRequestFor(editing.id,"CANCELLATION").id,employee),"Withdraw enables editing");
+        check(s.submit("Meeting Room 5",employee,"Employee",editDay,b,c,true,"Manager")!=null,"Owner conflict fixture");
+        check(!s.managerEdit(editing.id,"Meeting Room 2",editDay,b,c,"overlap"),"Owner conflict prevents edit");
+        check(s.managerEdit(editing.id,"Meeting Room 4",editDay,a,b,"same slot"),"Exclude own booking from conflict check");
+        check(new BookingStore(context).booking(editing.id).changeHistory.contains("Room changed"),"Edit history survives simulated reload");
+        check(s.nextBooking(employee,editDay.atTime(9,30)).id.equals(editing.id),"Currently active booking first");
+        check(s.nextBooking(employee,editDay.atTime(10,0)).room.equals("Meeting Room 5"),"Next booking after end");
+        check(s.nextBooking(employee,editDay.plusDays(1).atStartOfDay())==null,"No future bookings");
+        check(s.nextBooking("none@example.com",LocalDateTime.now())==null,"Only own bookings");
+        System.out.println("PASS: "+count+" booking-rule assertions (JVM test doubles; not Android runtime).");
+    }
+}
