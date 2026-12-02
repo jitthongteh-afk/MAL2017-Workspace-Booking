@@ -5,12 +5,12 @@ android {
     namespace 'com.example.workspacev3'
     compileSdk 35
     defaultConfig {
-        applicationId 'com.example.workspacev41'
+        applicationId 'com.example.workspacev50'
         minSdk 26
         targetSdk 34
         testInstrumentationRunner "com.example.workspacev3.LayoutSmokeRunner"
-        versionCode 6
-        versionName '4.1'
+        versionCode 7
+        versionName '5.0'
     }
     compileOptions {
         sourceCompatibility JavaVersion.VERSION_11
