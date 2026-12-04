@@ -18,6 +18,7 @@ public final class LoginActivity extends Activity {
     private SharedPreferences accounts;
     @Override public void onCreate(Bundle state) {
         super.onCreate(state);
+        com.example.workspacev3.api.RemoteSession.clear();
         accounts = getSharedPreferences("demo_accounts", MODE_PRIVATE);
         register = state != null && state.getBoolean("register");
         show(register);
@@ -58,6 +59,8 @@ public final class LoginActivity extends Activity {
             if(n==null){password.setError("Invalid email or password.");return;}
             Intent next=new Intent(this,MainActivity.class);next.putExtra("email",em);next.putExtra("name",n);startActivity(next);finish();
         });
+        android.widget.Button remoteButton=new android.widget.Button(this);remoteButton.setText("Coursework API (test accounts)");remoteButton.setAllCaps(false);remoteButton.setOnClickListener(v->startActivity(new Intent(this,RemoteAccountActivity.class)));
+        ((android.widget.LinearLayout)findViewById(R.id.auth_form)).addView(remoteButton);
         findViewById(R.id.auth_form).post(()->{android.view.View f=findViewById(R.id.auth_form);if(f!=null)Log.i("WorkspaceV4","auth form="+f.getWidth()+"x"+f.getHeight());});
     }
     @Override public void onBackPressed(){if(register)show(false);else super.onBackPressed();}
