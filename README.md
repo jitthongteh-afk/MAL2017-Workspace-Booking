@@ -1,124 +1,203 @@
-# Workspace V4.1 — Shared Office Space Booking Application
+# Workspace V5.0 – Shared Office Space Booking Application
 
-MAL2017 Assessment 1 | Native Android application (Java and XML)
+## 1. Project Overview
 
-Workspace is a high-fidelity coursework implementation of a shared office booking interface for Employees and Managers. It demonstrates room availability, reservations, approval workflows, conflict prevention and responsive navigation for five meeting rooms and two seminar rooms.
+Workspace V5.0 is an Android application developed for MAL2017 – Software Engineering 2, Assessment 2. It extends the Assessment 1 interface design into a functional room booking application for employees and managers.
 
-This is a standalone local demonstration. Accounts, bookings and approvals use local application data; there is no production authentication, company email verification, shared booking server or cross-device synchronisation.
+The application integrates local SQLite data storage, booking management, role-based application control and a coursework REST API client.
 
-## 1. Requirements
-
-- Android Studio
-- JDK 17 (recommended) or JDK 21
-- Android SDK Platform 35 and required build tools
-- Gradle 8.9 and Android Gradle Plugin 8.7.3
-- An Android device or emulator
-- Internet access for initial dependency downloads
-
-## 2. Download and run
-
-Clone the repository:
-
-```bash
-git clone https://github.com/jitthongteh-afk/MAL2017-Workspace-Booking.git
-cd MAL2017-Workspace-Booking
-```
-
-Alternatively, extract the submitted source ZIP and open the project directory containing `settings.gradle` and `app/`.
-
-1. Open the project in Android Studio.
-2. Set the Gradle JDK to 17 (recommended) or 21.
-3. Sync Gradle and install any requested SDK components.
-4. Build the debug application using `:app:assembleDebug` or the Windows command below.
-5. Select the `app` run configuration and run on a device or emulator.
-
-```bat
-gradlew.bat :app:assembleDebug
-```
-
-The installed application is **Workspace V4.1**, with application ID `com.example.workspacev41`. It uses separate demo storage and does not migrate data from previous versions.
-
-**Gradle wrapper note:** The included wrapper JAR is a checksum-verifying bootstrap rather than the official Gradle wrapper JAR. Its source is included in `tools/bootstrap-src`. The official wrapper was not accessible in the original preparation environment. If necessary, configure Android Studio to use an existing local Gradle 8.9 distribution.
-
-## 3. Demo accounts
-
-| Role | Email | Password |
-| --- | --- | --- |
-| Employee | `employee@workspace.demo` | `Employee123!` |
-| Manager | `manager@workspace.demo` | `Manager123!` |
-
-These credentials are for the local coursework demonstration only. The sign-in and registration interfaces include password visibility controls. Employee registration is local and does not verify company email ownership.
-
-## 4. Main features
+## 2. Application Features
 
 ### Employee
 
-- Search available rooms by date, time, duration and room type.
-- View room details, illustrative facilities and selectable availability slots.
-- Review bookings and receive immediate confirmation or a pending approval status.
-- View personal reservations, the next booking and booking history.
-- Request cancellation and withdraw an outstanding cancellation request.
+- View meeting and seminar room availability.
+- Create standard room bookings.
+- Submit special booking requests.
+- View personal bookings and booking status.
+- Submit cancellation requests.
+- Withdraw pending requests.
+- Receive booking confirmation and conflict feedback.
+- Access profile management in Coursework API Mode.
 
 ### Manager
 
-- View day and week room schedules with booked, vacant and held states.
-- Create bookings for the manager or on behalf of an employee.
-- Check availability and review, approve or reject employee requests.
-- Edit eligible future bookings and retain the previous and updated booking details.
-- Manage and cancel existing reservations.
+- View daily and weekly room schedules.
+- View all seven available rooms.
+- Create bookings on behalf of employees.
+- Approve or reject special booking requests.
+- Approve or reject cancellation requests.
+- Modify and cancel existing bookings.
+- Review booking history and audit records.
+- Access remote user management in Coursework API Mode.
 
-### Responsive interface
+## 3. Development Environment
 
-The application uses a dark glass-style interface, labelled booking states, confirmation dialogs and transient feedback messages. Narrow screens use overlay navigation; wider screens use a collapsible navigation rail. The weekly schedule adapts to the available screen width. Seven room photographs and the listed facilities are illustrative demonstration assets.
+| Component | Technology |
+|---|---|
+| Programming Language | Java 11 |
+| IDE | Android Studio |
+| Java Development Kit | JDK 17 |
+| Android Gradle Plugin | 8.7.3 |
+| Gradle | 8.9 |
+| Compile SDK | API 35 |
+| Target SDK | API 34 |
+| Minimum SDK | API 26 |
+| Local Database | SQLite |
+| Remote Communication | HTTP REST API |
+| Version Control | Git and GitHub |
+| Application ID | com.example.workspacev50 |
+| Version | 5.0 |
 
-## 5. Booking rules
+## 4. Installation and Execution
 
-| Rule | Behaviour |
-| --- | --- |
-| Booking hours | 08:00–18:00, with 30-minute intervals. |
-| Standard employee booking | Meeting room reservations of up to two hours are confirmed immediately after validation. |
-| Special employee booking | Seminar rooms and meeting room reservations longer than two hours require manager approval. |
-| Conflict prevention | Overlapping reservations for the same room or beneficiary are rejected. Adjacent time intervals are permitted. |
-| Pending approval | The requested room is temporarily held until the request is resolved or expires. |
-| Cancellation | The room remains reserved while cancellation is awaiting approval. The employee may withdraw the request before a decision. |
-| Manager booking | Managers can directly confirm valid bookings for themselves or employees. |
-| Manager editing | Eligible future confirmed or pending bookings may be edited without changing the beneficiary. Outstanding cancellation requests must be resolved first. Successful edits confirm the updated reservation and retain a change record. |
+1. Clone the repository or extract the submitted source code archive.
+2. Select the `assessment-2` branch when using Git.
+3. Open the project root directory in Android Studio.
+4. Configure the Android SDK and JDK 17 if required.
+5. Synchronise the Gradle project.
+6. Connect an Android device or start a compatible Android emulator.
+7. Select the `app` run configuration.
+8. Click Run to install and launch the application.
 
-## 6. Suggested demonstration
+The application supports Local Demo Mode without requiring access to the university network.
 
-Use a future date with available time slots. Existing local demo data may affect availability.
+## 5. Local Demonstration Accounts
 
-1. Sign in as Employee and search for a meeting room for one hour. Review and confirm the booking, then check My Bookings.
-2. Request an available seminar room and check that the result shows Pending Approval.
-3. Request cancellation of an eligible confirmed booking and demonstrate the pending state or withdrawal action.
-4. Try an overlapping booking and inspect the conflict feedback.
-5. Sign out and sign in as Manager on the same installation. Review the employee request, inspect the schedule, create a proxy booking and edit an eligible booking.
-6. Rotate the device between portrait and landscape to inspect the responsive layout.
+| Role | Email | Password |
+|---|---|---|
+| Employee | employee@workspace.demo | Employee123! |
+| Manager | manager@workspace.demo | Manager123! |
 
-## 7. Project structure
+These accounts are demonstration credentials and must not be used as production authentication credentials.
 
-```text
-app/
-  src/main/java/com/example/workspacev3/   Java activities and booking logic
-  src/main/res/                           XML layouts, icons, styles and room images
-  src/androidTest/                        Android layout smoke-test source
-gradle/wrapper/                           Gradle bootstrap and configuration
-tools/bootstrap-src/                      Bootstrap Java source
-tools/jvm-tests/                          JVM booking-rule test source
-README.md                                 Project overview and run instructions
-VERIFICATION.md                           Development verification notes
+## 6. Application Architecture
+
+The application separates presentation, business logic, data access and remote communication responsibilities.
+
+| Layer | Responsibility |
+|---|---|
+| Presentation | Activities, dashboards, navigation and user interaction |
+| Service | Booking rules, role permissions and transactional workflows |
+| Repository | SQLite queries and database operations |
+| Model | User references, rooms, bookings, requests and audit history |
+| API | Remote user operations and coursework account verification |
+| Utility | Background execution and thread management |
+
+Database and network operations are executed on worker threads to reduce blocking of the Android user interface.
+
+## 7. Local Database
+
+The application uses SQLite to store booking information.
+
+The local demonstration database is named `workspace_booking.db`.
+
+| Table | Purpose |
+|---|---|
+| user_references | Local user identities and role information |
+| rooms | Meeting and seminar room details |
+| bookings | Booking ownership, dates, times and status |
+| requests | Special booking and cancellation requests |
+| booking_history | Audit records of booking operations |
+
+Primary keys, foreign keys, unique constraints and database transactions support relational integrity and consistent booking operations.
+
+Booking conflicts are checked before reservations are created or modified.
+
+## 8. Coursework REST API
+
+The coursework API is available through the university network.
+
+Base URL:
+
+`http://10.240.72.69/comp2000/coursework/`
+
+Swagger documentation:
+
+`http://10.240.72.69/comp2000/coursework/docs#/`
+
+The application includes client implementations for the following operations:
+
+| Method | Endpoint |
+|---|---|
+| POST | /create_student/{student_id} |
+| POST | /create_user/{student_id} |
+| GET | /read_all_users/{student_id} |
+| GET | /read_user/{student_id}/{user_id} |
+| PUT | /update_user/{student_id}/{user_id} |
+| DELETE | /delete_user/{student_id}/{user_id} |
+
+The coursework API does not provide a dedicated token-based authentication endpoint. Coursework account verification is therefore limited to the documented test environment and should not be regarded as production-grade authentication.
+
+Only disposable test credentials should be used because the supplied API uses unencrypted HTTP.
+
+### Current API Testing Limitation
+
+As of 4 December 2026, the University of Plymouth Student VPN connects successfully, but connections to the coursework API server on TCP port 80 time out.
+
+The remote API client has been implemented, but successful live CRUD operations and remote authentication have not yet been verified against the university server.
+
+Local booking functionality remains available independently of the remote API.
+
+## 9. Testing
+
+The application has been tested on a physical Xiaomi Android tablet.
+
+### Automated Regression Testing
+
+| Test Suite | Passed Checks |
+|---|---:|
+| SQLite Foundation Tests | 44/44 |
+| Booking Workflow Tests | 25/25 |
+| Total | 69/69 |
+
+The instrumentation tests cover database creation, CRUD operations, foreign key constraints, booking conflicts, role permissions, approval workflows, cancellation, transaction rollback and data persistence.
+
+The tests use isolated temporary databases to avoid modifying existing demonstration booking records.
+
+### Running the Instrumentation Tests
+
+Build the debug application and Android test APKs using Gradle, install both APKs on the selected Android device, and execute:
+
+```bash
+adb shell am instrument -w -r com.example.workspacev50.test/com.example.workspacev3.LayoutSmokeRunner
 ```
 
-The Java source namespace retains `com.example.workspacev3`; the application ID is `com.example.workspacev41`.
+The successful regression output includes:
 
-## 8. Verification and limitations
+```text
+PASS: 2/2 SQLite regression suites passed.
+INSTRUMENTATION_CODE: -1
+```
 
-See [VERIFICATION.md](VERIFICATION.md) for the original development verification record and its test scope. The coursework report contains subsequent device screenshots of representative employee and manager interactions, including portrait and landscape views. These screenshots are not an exhaustive automated test report.
+### Database Verification
 
-Request expiry and the schedule's current-time marker are evaluated when screens render; there is no background booking server. Data is not synchronised between devices. This application is intended for coursework demonstration, not operational workplace deployment.
+Android Studio Database Inspector was used to examine room, booking, request and audit records.
 
-## 9. Repository
+The SQLite integrity check returned `ok`, and the foreign key check returned no violations.
 
-[GitHub — MAL2017-Workspace-Booking](https://github.com/jitthongteh-afk/MAL2017-Workspace-Booking)
+### Usability Evaluation
 
-The repository contains the Android Studio project and supporting build and test source. If repository access is restricted, use the submitted source ZIP or request access from the repository owner.
+A small-scale summative usability evaluation compared the final Assessment 1 prototype with Workspace V5.0 using two participants and tasks covering both user roles.
+
+The anonymised evaluation records and findings are discussed in the implementation report.
+
+## 10. Git Version Control
+
+The repository maintains separate branches for the two assessments.
+
+- `main` – Assessment 1.
+- `assessment-2` – Workspace V5.0 implementation.
+
+The Assessment 2 branch records application configuration, SQLite and API implementation, regression testing and supporting documentation.
+
+## 11. Known Limitations and Future Improvements
+
+- Live remote API verification remains dependent on university server accessibility.
+- Local booking records are not synchronised across separate devices.
+- The coursework authentication mechanism is not suitable for production deployment.
+- Booking change history could be made more prominent in the manager interface.
+- Further usability testing with a larger participant group is recommended.
+
+## 12. Development Assistance
+
+Generative AI assistance was used during development, debugging, testing and documentation preparation. Relevant assistance must be acknowledged in accordance with the module's academic integrity and generative AI requirements.
