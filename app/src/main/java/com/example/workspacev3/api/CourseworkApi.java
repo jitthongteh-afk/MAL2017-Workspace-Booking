@@ -21,7 +21,14 @@ import java.util.Locale;
  */
 public final class CourseworkApi {
     public static final String BASE = "http://10.240.72.69/comp2000/coursework/";
+    public enum Environment {
+        UNIVERSITY(BASE, "University REST API"),
+        LOCAL_TEST("http://127.0.0.1:8000/comp2000/coursework/", "Local REST API (USB)");
+        public final String base, label;
+        Environment(String base, String label) { this.base=base; this.label=label; }
+    }
     private final String studentId;
+    private final Environment environment;
 
     public static final class ApiException extends RuntimeException {
         public final int status;
@@ -41,7 +48,15 @@ public final class CourseworkApi {
         public String role() { if (isManager()) return "MANAGER"; if (isEmployee()) return "EMPLOYEE"; throw new ApiException(200,"Unsupported account type. Ask the lecturer to confirm the role mapping."); }
     }
 
-    public CourseworkApi(String studentId) { this.studentId=identifier(studentId,"Student ID"); }
+    public CourseworkApi(String studentId) { this(studentId,Environment.UNIVERSITY); }
+    public CourseworkApi(String studentId, Environment environment) {
+        this.studentId=identifier(studentId,"Student ID");
+        this.environment=java.util.Objects.requireNonNull(environment);
+    }
+    public Environment environment() { return environment; }
+    private String networkHint() { return environment==Environment.LOCAL_TEST
+            ? " Check the local server and adb reverse tcp:8000 tcp:8000."
+            : " Check the tablet's university network/VPN route."; }
     public String studentId() { return studentId; }
     public static String identifier(String id, String label) {
         String value=id==null?"":id.trim();
@@ -118,7 +133,9 @@ public final class CourseworkApi {
     private JSONObject call(String method,String path,JSONObject body) {
         HttpURLConnection connection=null;
         try {
-            connection=(HttpURLConnection)new URL(BASE+path).openConnection();
+            URL url=new URL(environment.base+path);
+            connection=(HttpURLConnection)(environment==Environment.LOCAL_TEST
+                    ?url.openConnection(java.net.Proxy.NO_PROXY):url.openConnection());
             connection.setConnectTimeout(8000); connection.setReadTimeout(10000);
             connection.setInstanceFollowRedirects(false); connection.setUseCaches(false);
             connection.setRequestMethod(method); connection.setRequestProperty("Accept","application/json");
@@ -136,8 +153,8 @@ public final class CourseworkApi {
                 while((count=in.read(chunk))!=-1) {if(out.size()+count>2*1024*1024) throw invalidResponse(); out.write(chunk,0,count);}
                 return new JSONObject(out.toString("UTF-8"));
             }
-        } catch(SocketTimeoutException e) {throw new ApiException(0,"API timed out. Check the tablet's university network/VPN route. Verify server state before retrying a write.");}
-        catch(IOException e) {throw new ApiException(0,"Cannot reach the coursework API. Check the tablet's university network/VPN route. Verify server state before retrying a write.");}
+        } catch(SocketTimeoutException e) {throw new ApiException(0,"API timed out."+networkHint()+" Verify server state before retrying a write.");}
+        catch(IOException e) {throw new ApiException(0,"Cannot reach the API."+networkHint()+" Verify server state before retrying a write.");}
         catch(JSONException e) {throw invalidResponse();}
         finally {if(connection!=null) connection.disconnect();}
     }

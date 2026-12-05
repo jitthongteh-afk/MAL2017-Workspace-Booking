@@ -16,8 +16,10 @@ import java.security.MessageDigest;
 public final class RemoteWorkspaceDatabase {
     private static final Map<String,DatabaseHelper> HELPERS=new HashMap<>();
     private RemoteWorkspaceDatabase(){}
-    public static synchronized DatabaseHelper helper(Context context,String studentId){
-        String id=CourseworkApi.identifier(studentId,"Student ID");
+    public static synchronized DatabaseHelper helper(Context context,String studentId,CourseworkApi.Environment environment){
+        String verified=CourseworkApi.identifier(studentId,"Student ID");
+        // Preserve existing university database names; isolate local server identities.
+        String id=environment==CourseworkApi.Environment.LOCAL_TEST?"local-test:"+verified:verified;
         DatabaseHelper existing=HELPERS.get(id);
         if(existing!=null) return existing;
         try {

@@ -85,7 +85,7 @@ final class SqliteWorkspaceStore {
         if(remote) {
             if(remoteSession==null || !remoteSession.active() || !remoteSession.account.email.equalsIgnoreCase(email))
                 throw new BookingServiceException("Coursework session expired. Sign in again.");
-            helper=RemoteWorkspaceDatabase.helper(context,remoteSession.studentId);
+            helper=RemoteWorkspaceDatabase.helper(context,remoteSession.studentId,remoteSession.environment);
             actorId=RemoteWorkspaceDatabase.sync(helper,remoteSession.account);
         } else {
             helper=AppExecutors.helper(context);
