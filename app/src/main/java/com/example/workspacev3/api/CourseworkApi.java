@@ -20,12 +20,14 @@ import java.util.Locale;
  * Initial implementation generated with assistance from OpenAI ChatGPT.
  */
 public final class CourseworkApi {
-    public static final String BASE = "http://10.240.72.69/comp2000/coursework/";
+    public static final String BASE = "http://10.240.72.28/comp2000/coursework/";
     public enum Environment {
-        UNIVERSITY(BASE, "University REST API"),
+        UNIVERSITY(BASE, "University REST API (Direct)"),
+        UNIVERSITY_USB("http://127.0.0.1:8002/comp2000/coursework/", "University REST API (USB)"),
         LOCAL_TEST("http://127.0.0.1:8000/comp2000/coursework/", "Local REST API (USB)");
         public final String base, label;
         Environment(String base, String label) { this.base=base; this.label=label; }
+        public boolean isUniversity() { return this != LOCAL_TEST; }
     }
     private final String studentId;
     private final Environment environment;
@@ -56,6 +58,8 @@ public final class CourseworkApi {
     public Environment environment() { return environment; }
     private String networkHint() { return environment==Environment.LOCAL_TEST
             ? " Check the local server and adb reverse tcp:8000 tcp:8000."
+            : environment==Environment.UNIVERSITY_USB
+            ? " Check the computer VPN, port proxy and adb reverse tcp:8002 tcp:8002."
             : " Check the tablet's university network/VPN route."; }
     public String studentId() { return studentId; }
     public static String identifier(String id, String label) {
@@ -64,9 +68,15 @@ public final class CourseworkApi {
             throw new ApiException(0,label+" must be a verified identifier (letters, numbers, underscore, dot, @ or hyphen).");
         return value;
     }
-    private String userPath(String action,String id) { return action+"/"+studentId+"/"+identifier(id,"User ID"); }
+    // University routes use username; the local test server still uses user_id.
+    private String lookupLabel() { return environment.isUniversity()?"Username":"User ID"; }
+    private String userPath(String action,String key) { return action+"/"+studentId+"/"+identifier(key,lookupLabel()); }
+    private String lookupKey(Account account) {
+        return identifier(environment.isUniversity()?account.username:account.id,lookupLabel());
+    }
     public void createDatabase() { success("POST","create_student/"+studentId,null,"Student database created successfully"); }
     public void createEmployee(String username,String password,String first,String last,String email,String contact) {
+        if(environment.isUniversity()) identifier(username,"Username");
         success("POST","create_user/"+studentId,body(username,password,first,last,email,contact,"staff"),"User created successfully");
     }
     public List<Account> list() {
@@ -77,39 +87,63 @@ public final class CourseworkApi {
             return profiles;
         } catch(JSONException e) { throw invalidResponse(); }
     }
-    public Account read(String userId) { return profile(readObject(userId),identifier(userId,"User ID")); }
+    public Account read(String key) { return profile(readObject(key),identifier(key,lookupLabel())); }
+    /** Re-read by the environment-specific path and reject a replaced identity. */
+    public Account read(Account expected) {
+        Account actual=read(lookupKey(expected));
+        if(expected.id==null || !expected.id.equals(actual.id) || !expected.username.equals(actual.username))
+            throw new ApiException(200,"The account identity changed. Read the profile again before continuing.");
+        return actual;
+    }
     /** Limited client-side comparison, not a secure server login or token exchange. */
-    public Account signIn(String userId,String password) {
+    public Account signIn(String key,String password) {
         if (password==null || password.isEmpty()) throw new ApiException(0,"Password is required.");
-        JSONObject user=readObject(userId);
+        JSONObject user=readObject(key);
         try {
             String remotePassword=user.getString("password");
             if (!MessageDigest.isEqual(password.getBytes(StandardCharsets.UTF_8),remotePassword.getBytes(StandardCharsets.UTF_8)))
-                throw new ApiException(401,"Invalid user ID or password.");
-            Account account=profile(user,identifier(userId,"User ID")); account.role(); return account;
+                throw new ApiException(401,"Invalid "+lookupLabel().toLowerCase(Locale.ROOT)+" or password.");
+            Account account=profile(user,identifier(key,lookupLabel())); account.role(); return account;
         } catch(JSONException e) { throw invalidResponse(); }
     }
     /** Preserve username, email and role to avoid changing a remote identity accidentally. */
     public void update(Account account,String password,String first,String last,String contact) {
-        success("PUT",userPath("update_user",account.id),body(account.username,password,first,last,account.email,contact,account.type),"User updated successfully");
+        success("PUT",userPath("update_user",lookupKey(account)),body(account.username,password,first,last,account.email,contact,account.type),"User updated successfully");
     }
-    public void delete(String userId) { success("DELETE",userPath("delete_user",userId),null,"User deleted successfully"); }
+    public void delete(Account account) { success("DELETE",userPath("delete_user",lookupKey(account)),null,"User deleted successfully"); }
     private JSONObject readObject(String id) {
         try { return call("GET",userPath("read_user",id),null).getJSONObject("user"); }
         catch(JSONException e) { throw invalidResponse(); }
     }
-    private static Account profile(JSONObject user,String requestedId) {
+    private Account profile(JSONObject user,String requestedKey) {
         try {
-            String returned=user.optString("user_id","");
-            if(returned.isEmpty()||"null".equals(returned)) returned=user.optString("id","");
-            if("null".equals(returned)) returned="";
-            // The documented example has no ID. Only a successfully read path can supply it.
-            String id=returned.isEmpty()?requestedId:identifier(returned,"Returned user ID");
-            if(requestedId!=null && !returned.isEmpty() && !requestedId.equals(id))
-                throw new ApiException(200,"The returned user ID differs from the requested ID. Use the canonical server ID.");
+            String username=user.getString("username");
+            String id;
+            if(environment.isUniversity()) {
+                // The live service returns a stable _id distinct from the username path key.
+                String returned=user.optString("_id","");
+                if(returned.isEmpty()||"null".equals(returned)) {
+                    // A list may omit the database ID; an individual read must supply it.
+                    if(requestedKey!=null) throw invalidResponse();
+                    id=null;
+                } else {
+                    id=identifier(returned,"Returned database ID");
+                }
+                String returnedUsername=identifier(username,"Returned username");
+                if(!username.equals(returnedUsername) || (requestedKey!=null && !requestedKey.equals(returnedUsername)))
+                    throw new ApiException(200,"The returned username differs from the requested username.");
+            } else {
+                String returned=user.optString("user_id","");
+                if(returned.isEmpty()||"null".equals(returned)) returned=user.optString("id","");
+                if("null".equals(returned)) returned="";
+                // Only a successfully read local path can supply a missing local ID.
+                id=returned.isEmpty()?requestedKey:identifier(returned,"Returned user ID");
+                if(requestedKey!=null && !returned.isEmpty() && !requestedKey.equals(id))
+                    throw new ApiException(200,"The returned user ID differs from the requested ID. Use the canonical server ID.");
+            }
             String email=user.getString("email").trim().toLowerCase(Locale.ROOT);
             if(!email.contains("@")||email.endsWith("@workspace.demo")) throw invalidResponse();
-            return new Account(id,user.getString("username"),user.getString("firstname"),user.getString("lastname"),email,user.getString("contact"),user.getString("usertype"));
+            return new Account(id,username,user.getString("firstname"),user.getString("lastname"),email,user.getString("contact"),user.getString("usertype"));
         } catch(JSONException e) { throw invalidResponse(); }
     }
     private static String required(String value,String label) {
@@ -134,11 +168,13 @@ public final class CourseworkApi {
         HttpURLConnection connection=null;
         try {
             URL url=new URL(environment.base+path);
-            connection=(HttpURLConnection)(environment==Environment.LOCAL_TEST
+            connection=(HttpURLConnection)(environment!=Environment.UNIVERSITY
                     ?url.openConnection(java.net.Proxy.NO_PROXY):url.openConnection());
             connection.setConnectTimeout(8000); connection.setReadTimeout(10000);
             connection.setInstanceFollowRedirects(false); connection.setUseCaches(false);
             connection.setRequestMethod(method); connection.setRequestProperty("Accept","application/json");
+            // The university nginx virtual host requires the original HTTP Host value.
+            if(environment==Environment.UNIVERSITY_USB) connection.setRequestProperty("Host","10.240.72.28");
             if(body!=null) {
                 byte[] data=body.toString().getBytes(StandardCharsets.UTF_8);
                 connection.setDoOutput(true); connection.setRequestProperty("Content-Type","application/json; charset=UTF-8");

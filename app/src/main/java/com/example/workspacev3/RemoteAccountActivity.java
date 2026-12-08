@@ -80,16 +80,21 @@ public final class RemoteAccountActivity extends Activity {
         });
     }
     private void enable(View view,boolean enabled){view.setEnabled(enabled);if(view instanceof android.view.ViewGroup){android.view.ViewGroup group=(android.view.ViewGroup)view;for(int i=0;i<group.getChildCount();i++)enable(group.getChildAt(i),enabled);}}
+    private boolean universityMode(){return environment.isUniversity();}
+    private void switchEnvironment(CourseworkApi.Environment next){
+        boolean sameService=environment.isUniversity() && next.isUniversity();
+        environment=next;
+        if(!sameService){studentId=next==CourseworkApi.Environment.LOCAL_TEST?"LOCAL-DEMO":"";selectedId="";}
+        showSignIn();
+    }
     private void showSignIn(){
         page("API Sign In",environment==CourseworkApi.Environment.LOCAL_TEST
                 ? "Local test server on this computer via USB. Start the server and configure adb reverse. Use only the synthetic test accounts. This is not the university server."
-                : "University network required. Use disposable test credentials only. The provided HTTP API returns passwords and has no token login. This is a limited coursework demonstration, not production authentication.");
-        button(environment==CourseworkApi.Environment.UNIVERSITY?"Switch to Local REST API (USB)":"Switch to University REST API",()->{
-            environment=environment==CourseworkApi.Environment.UNIVERSITY?CourseworkApi.Environment.LOCAL_TEST:CourseworkApi.Environment.UNIVERSITY;
-            studentId=environment==CourseworkApi.Environment.LOCAL_TEST?"LOCAL-DEMO":"";
-            selectedId="";showSignIn();
-        });
-        EditText student=field("Student ID",studentId,false), user=field("Verified API user ID",selectedId,false), password=field("Test password","",true);
+                : (environment==CourseworkApi.Environment.UNIVERSITY_USB?"Connect USB and enable the authorised computer VPN and port forwarding. This uses the live university service. ":"University network required. ")+"Use disposable test credentials only. The provided HTTP API returns passwords and has no token login. This is a limited coursework demonstration, not production authentication.");
+        for(CourseworkApi.Environment option:CourseworkApi.Environment.values()){
+            if(option!=environment) button("Switch to "+option.label,()->switchEnvironment(option));
+        }
+        EditText student=field("Student ID",studentId,false), user=field(universityMode()?"API username":"Verified API user ID",selectedId,false), password=field("Test password","",true);
         button("Sign in with coursework API",()->{
             studentId=value(student);selectedId=value(user);final String pw=secret(password);final String sid=studentId,id=selectedId;
             work("GET /read_user",()->{CourseworkApi api=new CourseworkApi(sid,environment);CourseworkApi.Account a=api.signIn(id,pw);RemoteWorkspaceDatabase.sync(RemoteWorkspaceDatabase.helper(getApplicationContext(),api.studentId(),api.environment()),a);return a;},a->{
@@ -107,12 +112,12 @@ public final class RemoteAccountActivity extends Activity {
         EditText username=field("Username","",false), first=field("First name","",false),last=field("Last name","",false),email=field("Disposable email","",false),contact=field("Test contact number","",false),password=field("Disposable password (8+ characters)","",true);
         button("Create employee",()->{
             if(!managed)studentId=value(student);final String sid=studentId,u=value(username),f=value(first),l=value(last),e=value(email),c=value(contact),p=secret(password);
-            work("POST /create_user",()->{CourseworkApi api=managed?managerApi():new CourseworkApi(sid,environment);api.createEmployee(u,p,f,l,e,c);return true;},ok->{message("HTTP success: employee created. Obtain the canonical user ID from Read All Users or Swagger before signing in.");});
+            work("POST /create_user",()->{CourseworkApi api=managed?managerApi():new CourseworkApi(sid,environment);api.createEmployee(u,p,f,l,e,c);return true;},ok->{message(universityMode()?"HTTP success: employee created. Use the username to sign in or find the user.":"HTTP success: employee created. Obtain the canonical user ID from Read All Users or Swagger before signing in.");});
         });
         button("Back",()->{if(managed)showAccount();else showSignIn();});
     }
     private CourseworkApi sessionApi(){
-        session.requireActive();CourseworkApi api=session.api();CourseworkApi.Account live=api.read(session.account.id);
+        session.requireActive();CourseworkApi api=session.api();CourseworkApi.Account live=api.read(session.account);
         if(!live.username.equals(session.account.username)||!live.email.equals(session.account.email)||!live.role().equals(session.account.role()))throw new IllegalStateException("Account identity or role changed. Sign out and sign in again.");
         return api;
     }
@@ -120,36 +125,37 @@ public final class RemoteAccountActivity extends Activity {
     private void showAccount(){
         if(session==null||!session.active()){finish();return;}
         page(session.account.isManager()?"User Management":"My Profile","API environment: "+environment.label+"\nAccount: "+session.account.name()+" | "+session.account.role()+"\nStudent database: "+studentId+"\nPasswords are not shown. Booking records stay on this device.");
-        button("Read my profile",()->work("GET /read_user",()->sessionApi().read(session.account.id),a->showDetails(a,false)));
+        button("Read my profile",()->work("GET /read_user",()->sessionApi().read(session.account),a->showDetails(a,false)));
         if(session.account.isManager()){
             button("Read all users",()->work("GET /read_all_users",()->managerApi().list(),this::showList));
             button("Create employee",()->showCreate(true));
-            EditText id=field("Verified employee user ID",selectedId,false);
-            button("Find user by ID",()->{selectedId=value(id);final String key=selectedId;work("GET /read_user",()->managerApi().read(key),a->showDetails(a,true));});
+            EditText id=field(universityMode()?"Employee username":"Verified employee user ID",selectedId,false);
+            button(universityMode()?"Find user by username":"Find user by ID",()->{selectedId=value(id);final String key=selectedId;work("GET /read_user",()->managerApi().read(key),a->showDetails(a,true));});
         }
         button("Return to workspace",this::finish);
     }
     private void showList(List<CourseworkApi.Account> accounts){
-        page("Remote users","Read All Users succeeded. If the server omits the user ID, obtain it from Swagger or the lecturer before reading, editing or deleting that account.");
+        page("Remote users",universityMode()?"Read All Users succeeded. Requests use usernames; the database ID is retained for identity verification.":"Read All Users succeeded. If the server omits the user ID, obtain it from Swagger or the lecturer before reading, editing or deleting that account.");
         message("HTTP success: "+accounts.size()+" user record(s).");
         for(CourseworkApi.Account a:accounts){
-            label(a.name()+" | "+a.username+"\n"+a.email+" | "+a.type+"\nUser ID: "+(a.id==null?"Not returned by API":a.id),14,Color.WHITE);
-            if(a.id!=null)button("Read "+a.username,()->work("GET /read_user",()->managerApi().read(a.id),v->showDetails(v,true)));
+            label(a.name()+" | "+a.username+"\n"+a.email+" | "+a.type+"\n"+(universityMode()?"Database ID: ":"User ID: ")+(a.id==null?"Not returned by API":a.id),14,Color.WHITE);
+            if(a.id!=null)button("Read "+a.username,()->work("GET /read_user",()->managerApi().read(a),v->showDetails(v,true)));
+            else if(universityMode())button("Read "+a.username,()->work("GET /read_user",()->managerApi().read(a.username),v->showDetails(v,true)));
         }
         button("Back to user management",this::showAccount);
     }
     private void showDetails(CourseworkApi.Account a,boolean managed){
-        page("User profile","Verified user ID: "+a.id+"\nUsername: "+a.username+"\nName: "+a.name()+"\nEmail: "+a.email+"\nContact: "+a.contact+"\nAccount type: "+a.type);
+        page("User profile",(universityMode()?"Verified database ID: ":"Verified user ID: ")+a.id+"\nUsername: "+a.username+"\nName: "+a.name()+"\nEmail: "+a.email+"\nContact: "+a.contact+"\nAccount type: "+a.type);
         message("HTTP success: profile retrieved.");
         boolean own=session.account.id.equals(a.id);
         if(own||managed&&session.account.isManager()&&a.isEmployee())button("Edit profile",()->showEdit(a,own));
         if(managed&&session.account.isManager()&&a.isEmployee()&&!own){
-            button("Add to local employee directory",()->work("Read and sync employee",()->{CourseworkApi.Account fresh=managerApi().read(a.id);if(!fresh.isEmployee())throw new IllegalStateException("Employee role required.");RemoteWorkspaceDatabase.sync(RemoteWorkspaceDatabase.helper(getApplicationContext(),studentId,environment),fresh);return true;},ok->message("Employee reference saved locally. Return to workspace for proxy booking.")));
+            button("Add to local employee directory",()->work("Read and sync employee",()->{CourseworkApi.Account fresh=managerApi().read(a);if(!fresh.isEmployee())throw new IllegalStateException("Employee role required.");RemoteWorkspaceDatabase.sync(RemoteWorkspaceDatabase.helper(getApplicationContext(),studentId,environment),fresh);return true;},ok->message("Employee reference saved locally. Return to workspace for proxy booking.")));
             button("Delete unused test account",()->confirm("Delete "+a.username+"?","This permanently deletes the remote user. Only employees that have no local user reference can be deleted here.",()->work("DELETE /delete_user",()->{
-                CourseworkApi api=managerApi();CourseworkApi.Account fresh=api.read(a.id);if(!fresh.isEmployee()||session.account.id.equals(fresh.id)||!fresh.username.equals(a.username)||!fresh.email.equals(a.email))throw new IllegalStateException("User identity changed or deletion is not permitted.");
+                CourseworkApi api=managerApi();CourseworkApi.Account fresh=api.read(a);if(!fresh.isEmployee()||session.account.id.equals(fresh.id)||!fresh.username.equals(a.username)||!fresh.email.equals(a.email))throw new IllegalStateException("User identity changed or deletion is not permitted.");
                 DatabaseHelper helper=RemoteWorkspaceDatabase.helper(getApplicationContext(),studentId,environment);UserReferenceRepository refs=new UserReferenceRepository(helper);
                 if(refs.findByRemoteId(fresh.id)!=null||refs.findByEmail(fresh.email)!=null)throw new IllegalStateException("Local reference exists. Preserve booking history; deletion is disabled for this account.");
-                api.delete(fresh.id);return true;
+                api.delete(fresh);return true;
             },ok->{showAccount();message("HTTP success: unused employee deleted.");})));
         }
         button("Back",this::showAccount);
@@ -160,10 +166,10 @@ public final class RemoteAccountActivity extends Activity {
         button("Save profile",()->{
             String f=value(first),l=value(last),c=value(contact),p=secret(password);
             work("PUT /update_user",()->{
-                CourseworkApi api=own?sessionApi():managerApi();CourseworkApi.Account fresh=api.read(a.id);
+                CourseworkApi api=own?sessionApi():managerApi();CourseworkApi.Account fresh=api.read(a);
                 if(!fresh.username.equals(a.username)||!fresh.email.equals(a.email)||!fresh.type.equals(a.type)||(!own&&!fresh.isEmployee()))throw new IllegalStateException("Account identity or role changed. Read the profile again.");
                 api.update(fresh,p,f,l,c);
-                CourseworkApi.Account updated=api.read(a.id);
+                CourseworkApi.Account updated=api.read(a);
                 if(!updated.username.equals(fresh.username)||!updated.email.equals(fresh.email)||!updated.type.equals(fresh.type)||!updated.firstName.equals(f)||!updated.lastName.equals(l)||!updated.contact.equals(c))throw new IllegalStateException("Update response received, but the read-back fields differ. Verify the remote profile before retrying.");
                 DatabaseHelper helper=RemoteWorkspaceDatabase.helper(getApplicationContext(),studentId,environment);
                 if(new UserReferenceRepository(helper).findByRemoteId(a.id)!=null)RemoteWorkspaceDatabase.sync(helper,updated);
