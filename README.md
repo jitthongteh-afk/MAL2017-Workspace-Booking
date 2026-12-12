@@ -6,6 +6,12 @@ MAL2017 - Software Engineering 2 | Assessment 2
 
 Workspace V5.0 extends the Assessment 1 interface design into an Android room booking application for employees and managers. It combines local SQLite booking management, role-based application control, and a coursework REST API client. The application connects to the live university account API and retains a separate loopback-only FastAPI server for reproducible local integration testing.
 
+## Demonstration Video
+
+Watch the Workspace V5.0 demonstration video:
+
+[Workspace V5.0 – Project Demonstration](https://youtu.be/yo9nVWdIvOY)
+
 ## Features
 
 | Employee | Manager |
