@@ -204,7 +204,7 @@ Android Studio Database Inspector on 4 December 2026 displayed the five applicat
 
 ### Usability evaluation
 
-A small task-based evaluation compared the final Assessment 1 Figma prototype with Workspace V5.0 on 4 December 2026, covering both roles. Findings and anonymised written observations are discussed in the report. The evaluation preceded the Local REST API update and did not test API account screens. No satisfaction questionnaire results were collected. Participants declined photography and recording.
+The summative usability evaluation on 4 December 2026 compared the final Assessment 1 Figma prototype with Workspace V5.0 in Local Demo Mode. Both participants performed employee and manager tasks. The findings and anonymised written observations are discussed in the report and Appendices A–C. The evaluation took place before the Local REST API update and did not assess the API account screens. No satisfaction ratings were collected. Participants consented to anonymised records but declined photography and recording.
 
 ## Version control and known limitations
 
@@ -213,7 +213,3 @@ A small task-based evaluation compared the final Assessment 1 Figma prototype wi
 - Test account verification and the supplied HTTP contract are not production security mechanisms. Production use requires HTTPS, server-side authentication and authorisation, and secure credential storage.
 - Booking data is device-local. The manager's change-history entry could be made more discoverable. A larger usability evaluation would be needed for generalisation.
 - Keep `local_api/.venv`, `local_api/data`, generated databases, logs, personal evaluation records, downloaded university specifications unless redistribution is permitted, and secrets out of version control. The supplied `local_api/.gitignore` excludes the server's main generated artifacts.
-
-## Development assistance
-
-Generative AI assistance was used in development, debugging, testing and documentation. Review the generated implementation and acknowledge the actual assistance in accordance with the module's academic integrity and generative AI requirements.
